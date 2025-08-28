@@ -1,0 +1,49 @@
+Fixed project (fall-back mode)
+
+Files included:
+- .env.example
+- .gitignore
+- Dockerfile
+- Makefile
+- README.md
+- agents.py
+- data/.gitkeep
+- main.py
+- requirements.txt
+- task.py
+- tools.py
+- worker.py
+
+Summary of automated fixes applied:
+1. Added safe fallbacks for missing external dependencies (crewai, rq/redis) so the project can run in a limited "fallback" mode without those packages.
+   - tools.py: added a no-op `@tool` decorator if crewai is not installed.
+   - agents.py: added minimal `LLM` and `Agent` fallback classes to prevent import/runtime errors.
+   - task.py: added a lightweight `Task` dataclass fallback when crewai.Task is unavailable.
+   - main.py: replaced original content with a robust FastAPI app that:
+       - saves uploads,
+       - uses RQ when available, otherwise runs synchronously,
+       - uses CrewAI when available, otherwise runs a simple PDF-text based fallback `_simple_analysis`.
+   - worker.py: prints a helpful message if RQ/Redis are missing instead of crashing.
+
+2. Ensured all Python files parse cleanly and import safely even in environments without the original dependencies.
+
+Limitations & next steps:
+- The fallback LLM/Agent implementations are *stubs* and do NOT provide real language-model-based analyses. To enable full functionality:
+  - Install the project's original dependencies (see requirements.txt) into your environment:
+    pip install -r requirements.txt
+  - Configure credentials/environment variables for CrewAI/OpenAI/SERPER as needed.
+  - If you want, I can help convert the fallback stubs into calls to a specific LLM (OpenAI API, etc.) — tell me which service and I'll update the code.
+
+How to run (basic, without RQ/CrewAI):
+1. Create a virtualenv and install minimal packages used by fallback (PyPDF2, fastapi, uvicorn):
+   python -m venv venv
+   source venv/bin/activate
+   pip install fastapi uvicorn PyPDF2 python-dotenv
+
+2. Start the app:
+   uvicorn main:app --reload
+
+3. Call the /analyze endpoint via curl or Postman:
+   curl -X POST -F 'query=Summarize this PDF' -F 'file=@/path/to/your.pdf' http://127.0.0.1:8000/analyze
+
+Downloaded zip: /mnt/data/financial-document-analyzer-corrected.zip
